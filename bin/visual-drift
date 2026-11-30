@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Run after `bin/visual update`. Lists every baseline the run changed or created,
+# copies the committed (old) and captured (new) image of each into .visual-drift/
+# for review, and exits nonzero when there is any drift.
+
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+snapshot_dir="tests/visual-snapshots"
+drift_dir="${VISUAL_DRIFT_DIR:-.visual-drift}"
+
+rm -rf "$drift_dir"
+mkdir -p "$drift_dir/old" "$drift_dir/new"
+
+git ls-files --modified --others --exclude-standard -- "$snapshot_dir" | sort -u > "$drift_dir/changed.txt"
+
+while read -r path; do
+    mkdir -p "$(dirname "$drift_dir/new/$path")"
+    cp -- "$path" "$drift_dir/new/$path"
+
+    if git cat-file -e "HEAD:$path" 2>/dev/null; then
+        mkdir -p "$(dirname "$drift_dir/old/$path")"
+        git show "HEAD:$path" > "$drift_dir/old/$path"
+    fi
+done < "$drift_dir/changed.txt"
+
+count="$(wc -l < "$drift_dir/changed.txt" | tr -d ' ')"
+
+if [[ "$count" -eq 0 ]]; then
+    echo "No visual baselines changed."
+    exit 0
+fi
+
+echo "${count} visual baselines changed or are new (old and new images are in ${drift_dir}/):"
+cat "$drift_dir/changed.txt"
+exit 1

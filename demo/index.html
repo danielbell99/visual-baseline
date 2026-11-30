@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Demo app</title>
+		<style>
+			body { margin: 0; font-family: system-ui, sans-serif; color: #1f2933; background: #f5f7fa; }
+			header { padding: 16px 24px; background: #243b53; color: #fff; }
+			main { display: flex; flex-wrap: wrap; gap: 16px; padding: 24px; }
+			.card { flex: 1 1 240px; padding: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
+			.spinner { width: 16px; height: 16px; border: 3px solid #9fb3c8; border-top-color: #243b53; border-radius: 50%; animation: spin 1s linear infinite; }
+			@keyframes spin { to { transform: rotate(360deg); } }
+			button { padding: 8px 16px; border: 0; border-radius: 6px; background: #243b53; color: #fff; font: inherit; }
+			/* A mask paints over an element's box, so masked content needs a fixed size. */
+			#request-id { display: inline-block; font-family: monospace; overflow-wrap: anywhere; }
+			[hidden] { display: none; }
+		</style>
+	</head>
+	<body>
+		<header><h1>Demo app</h1></header>
+		<main>
+			<section class="card">
+				<h2>Today</h2>
+				<!-- Frozen by the visual fixture's clock. -->
+				<p id="today"></p>
+			</section>
+			<section class="card">
+				<h2>Session</h2>
+				<!-- Changes on every load, so it is masked. -->
+				<p>Request ID: <span id="request-id" data-visual-mask></span></p>
+				<div class="spinner" aria-label="Loading"></div>
+			</section>
+			<section class="card">
+				<h2>Details</h2>
+				<button type="button" id="toggle">Show details</button>
+				<p id="details" hidden>These details appear after the button is pressed.</p>
+			</section>
+		</main>
+		<script>
+			document.getElementById('today').textContent = new Date().toLocaleDateString('en-GB', {
+				weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+			});
+			document.getElementById('request-id').textContent = crypto.randomUUID();
+			document.getElementById('toggle').addEventListener('click', () => {
+				document.getElementById('details').hidden = false;
+			});
+		</script>
+	</body>
+</html>

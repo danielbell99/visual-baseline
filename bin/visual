@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Runs the Playwright suite in visual mode inside the official Playwright image,
+# pinned to the @playwright/test version in package.json, so every machine renders
+# the same pixels: a laptop, CI, or a Claude Code cloud session.
+#
+#   bin/visual compare [spec files...] [playwright options...]   fail on any difference
+#   bin/visual update  [spec files...] [playwright options...]   rewrite changed or missing baselines
+#
+# Environment:
+#   BASE_URL          URL of the running app. Unset: playwright.config.ts starts its webServer.
+#   VISUAL_NETWORK    Docker network to join, e.g. your docker compose network, so BASE_URL
+#                     can use service names. Default: the host network on Linux; elsewhere
+#                     localhost in BASE_URL is rewritten to host.docker.internal.
+#   VISUAL_CLOCK_TIME ISO time the browser clock is frozen at.
+
+set -euo pipefail
+
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+mode="${1:-compare}"
+shift || true
+
+case "$mode" in
+    compare) update_args=() ;;
+    update) update_args=(--update-snapshots=changed) ;;
+    *)
+        echo "Usage: bin/visual [compare|update] [spec files...] [playwright options...]" >&2
+        exit 2
+        ;;
+esac
+
+cd "$repo_dir"
+
+if ! docker info >/dev/null 2>&1; then
+    echo "Docker is not running. Start Docker and try again." >&2
+    exit 1
+fi
+
+if [[ ! -d node_modules/@playwright/test ]]; then
+    echo "Installing dependencies..."
+    npm ci
+fi
+
+version="$(node -p "require('./node_modules/@playwright/test/package.json').version")"
+image="mcr.microsoft.com/playwright:v${version}-noble"
+base_url="${BASE_URL:-}"
+network_args=()
+
+if [[ -n "${VISUAL_NETWORK:-}" ]]; then
+    network_args=(--network "$VISUAL_NETWORK")
+elif [[ "$(uname -s)" == "Linux" ]]; then
+    network_args=(--network host)
+else
+    network_args=(--add-host host.docker.internal:host-gateway)
+    base_url="$(sed -E 's#//(localhost|127\.0\.0\.1)([:/]|$)#//host.docker.internal\2#' <<< "$base_url")"
+fi
+
+mkdir -p tests/visual-snapshots
+
+echo "Running Playwright ${version} in visual mode (${mode})..."
+exec docker run --rm --init --ipc=host \
+    "${network_args[@]}" \
+    --user "$(id -u):$(id -g)" \
+    --volume "$repo_dir:/work" \
+    --workdir /work \
+    --env HOME=/tmp \
+    --env VISUAL=true \
+    --env CI="${CI:-}" \
+    ${base_url:+--env BASE_URL="$base_url"} \
+    ${VISUAL_CLOCK_TIME:+--env VISUAL_CLOCK_TIME="$VISUAL_CLOCK_TIME"} \
+    "$image" \
+    npx playwright test ${update_args[@]+"${update_args[@]}"} "$@"

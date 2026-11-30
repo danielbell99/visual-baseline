@@ -1,0 +1,22 @@
+{
+  "name": "visual-baseline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deterministic visual baseline testing for browser and mobile web apps, using Playwright in a pinned Docker image.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test:e2e": "playwright test",
+    "visual": "bin/visual compare",
+    "visual:update": "bin/visual update",
+    "typecheck": "tsc --noEmit",
+    "demo": "node demo/server.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  }
+}
